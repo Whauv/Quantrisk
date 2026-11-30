@@ -84,7 +84,7 @@ def build_regime_timeline_figure(price_frame: pd.DataFrame) -> go.Figure:
             x=price_frame.index,
             y=price_frame[sp500_column],
             mode="lines",
-            line={"color": "#f4f4f5", "width": 2.5},
+            line={"color": "#1e293b" if is_light_theme() else "#f4f4f5", "width": 2.5},
             name="S&P 500",
         )
     )

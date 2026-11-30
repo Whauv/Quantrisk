@@ -160,7 +160,7 @@ def inject_styles(light_theme: bool) -> None:
             background: __SURFACE__; border: 1px solid __BORDER__; border-radius: 18px; padding: 0.3rem; box-shadow: __CARD_SHADOW_SOFT__;
         }
         [data-testid="stPlotlyChart"] > div, [data-testid="stDataFrame"] > div { border-radius: 14px; overflow: hidden; }
-        .block-container { padding-top: 2.3rem; padding-bottom: 4rem; max-width: 1550px; }
+        .block-container { padding-top: 4.75rem; padding-bottom: 4rem; max-width: 1550px; }
         div[data-testid="stVerticalBlock"] > div:has(> div[data-testid="stPlotlyChart"]),
         div[data-testid="stVerticalBlock"] > div:has(> div[data-testid="stDataFrame"]) { margin-top: 0.75rem; margin-bottom: 1.2rem; }
         div[data-testid="column"] { padding-top: 0.35rem; padding-bottom: 0.75rem; }
@@ -175,25 +175,27 @@ def inject_styles(light_theme: bool) -> None:
         @keyframes pulseGlow { 0%, 100% { box-shadow: 0 0 0 rgba(124,131,255,0.0); transform: scale(1); } 50% { box-shadow: 0 0 32px rgba(124,131,255,0.18); transform: scale(1.02); } }
         </style>
         """
-    css = (
-        css.replace("__APP_BACKGROUND__", app_background)
-        .replace("__HEADER_BG__", "rgba(255,255,255,0.92)" if light_theme else "rgba(5,10,20,0.92)")
-        .replace("__HEADER_BORDER__", "rgba(15,23,42,0.08)" if light_theme else "rgba(255,255,255,0.06)")
-        .replace("__TEXT_COLOR__", text_color)
-        .replace("__ORB_OPACITY__", str(0.10 if light_theme else 0.18))
-        .replace("__SIDEBAR_BACKGROUND__", sidebar_background)
-        .replace("__SIDEBAR_TEXT__", "#f8fafc" if light_theme else "#dbe7f5")
-        .replace("__SIDEBAR_INPUT_BG__", "rgba(255,255,255,0.08)" if light_theme else "rgba(255,255,255,0.06)")
-        .replace("__SIDEBAR_INPUT_BORDER__", "rgba(255,255,255,0.16)" if light_theme else "rgba(255,255,255,0.12)")
-        .replace("__BORDER__", border)
-        .replace("__SURFACE__", surface)
-        .replace("__SURFACE_STRONG__", surface_strong)
-        .replace("__MUTED_TEXT__", muted_text)
-        .replace("__MUTED_COPY__", muted_copy)
-        .replace("__HERO_BG__", "linear-gradient(180deg, #ffffff 0%, #fbfcff 100%)" if light_theme else f"linear-gradient(135deg, {surface_strong}, {surface})")
-        .replace("__LOGO_WRAP_BG__", "#f8fbff" if light_theme else surface)
-        .replace("__CHIP_BG__", "#f7f9fd" if light_theme else surface)
-        .replace("__CARD_SHADOW__", "0 10px 28px rgba(15,23,42,0.08)" if light_theme else "0 18px 50px rgba(0,0,0,0.22)")
-        .replace("__CARD_SHADOW_SOFT__", "0 8px 22px rgba(15,23,42,0.05)" if light_theme else "none")
-    )
+    theme_vars = {
+        "__APP_BACKGROUND__": app_background,
+        "__HEADER_BG__": "rgba(255,255,255,0.92)" if light_theme else "rgba(5,10,20,0.92)",
+        "__HEADER_BORDER__": "rgba(15,23,42,0.08)" if light_theme else "rgba(255,255,255,0.06)",
+        "__TEXT_COLOR__": text_color,
+        "__ORB_OPACITY__": str(0.10 if light_theme else 0.18),
+        "__SIDEBAR_BACKGROUND__": sidebar_background,
+        "__SIDEBAR_TEXT__": "#f8fafc" if light_theme else "#dbe7f5",
+        "__SIDEBAR_INPUT_BG__": "rgba(255,255,255,0.08)" if light_theme else "rgba(255,255,255,0.06)",
+        "__SIDEBAR_INPUT_BORDER__": "rgba(255,255,255,0.16)" if light_theme else "rgba(255,255,255,0.12)",
+        "__BORDER__": border,
+        "__SURFACE__": surface,
+        "__SURFACE_STRONG__": surface_strong,
+        "__MUTED_TEXT__": muted_text,
+        "__MUTED_COPY__": muted_copy,
+        "__HERO_BG__": "linear-gradient(180deg, #ffffff 0%, #fbfcff 100%)" if light_theme else f"linear-gradient(135deg, {surface_strong}, {surface})",
+        "__LOGO_WRAP_BG__": "#f8fbff" if light_theme else surface,
+        "__CHIP_BG__": "#f7f9fd" if light_theme else surface,
+        "__CARD_SHADOW__": "0 10px 28px rgba(15,23,42,0.08)" if light_theme else "0 18px 50px rgba(0,0,0,0.22)",
+        "__CARD_SHADOW_SOFT__": "0 8px 22px rgba(15,23,42,0.05)" if light_theme else "none",
+    }
+    for placeholder, value in theme_vars.items():
+        css = css.replace(placeholder, value)
     st.markdown(css, unsafe_allow_html=True)

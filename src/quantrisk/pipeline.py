@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from quantrisk.utils import get_data_dir, normalize_portfolio_weights, validate_date_window
+
 LOGGER = logging.getLogger(__name__)
 
 RESULT_ARTIFACTS: tuple[str, ...] = (
@@ -16,42 +18,6 @@ RESULT_ARTIFACTS: tuple[str, ...] = (
     "risk_metrics",
     "scenario_results",
 )
-
-
-def validate_date_window(start_date: str, end_date: str) -> tuple[pd.Timestamp, pd.Timestamp]:
-    """Validate and normalize a requested pipeline date window."""
-    start = pd.Timestamp(start_date)
-    end = pd.Timestamp(end_date)
-    if start >= end:
-        raise ValueError("`start_date` must be earlier than `end_date`.")
-    return start, end
-
-
-def normalize_portfolio_weights(portfolio_weights: dict[str, float]) -> dict[str, float]:
-    """Validate and normalize portfolio weights so they sum to one."""
-    if not portfolio_weights:
-        raise ValueError("`portfolio_weights` cannot be empty.")
-
-    weights = pd.Series(portfolio_weights, dtype=float)
-    if not weights.map(pd.notna).all():
-        raise ValueError("Portfolio weights must be finite numeric values.")
-
-    total = float(weights.sum())
-    if total == 0.0:
-        raise ValueError("Portfolio weights must sum to a non-zero value.")
-
-    if abs(total - 1.0) > 1e-9:
-        LOGGER.info("Normalizing portfolio weights because they do not sum to 1.0.")
-        weights = weights / total
-
-    return weights.to_dict()
-
-
-def get_data_dir() -> Path:
-    """Return the local data directory used for pipeline artifacts."""
-    data_dir = Path(__file__).resolve().parents[2] / "data"
-    data_dir.mkdir(parents=True, exist_ok=True)
-    return data_dir
 
 
 def get_artifact_paths(data_dir: Path | None = None) -> dict[str, Path]:

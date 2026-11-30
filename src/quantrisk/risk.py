@@ -9,6 +9,8 @@ import pandas as pd
 from scipy.stats import norm
 from sklearn.covariance import LedoitWolf
 
+from quantrisk.utils import normalize_regime_data, validate_portfolio_weights
+
 
 @dataclass(slots=True)
 class RiskModeler:
@@ -30,20 +32,9 @@ class RiskModeler:
         aligned_returns.index = pd.to_datetime(aligned_returns.index)
         self.returns = aligned_returns
 
-        if isinstance(self.regime_data, pd.Series):
-            regime_frame = self.regime_data.to_frame(name="regime_id")
-        else:
-            regime_frame = self.regime_data.copy()
+        self.regime_data = normalize_regime_data(self.regime_data)
+        validate_portfolio_weights(self.portfolio_weights, self.returns.columns)
 
-        if "regime_id" not in regime_frame.columns:
-            raise KeyError("Regime data must contain a `regime_id` column.")
-
-        regime_frame.index = pd.to_datetime(regime_frame.index)
-        self.regime_data = regime_frame.sort_index()
-
-        missing_assets = sorted(set(self.portfolio_weights) - set(self.returns.columns))
-        if missing_assets:
-            raise KeyError(f"Portfolio weights reference assets not present in returns: {missing_assets}")
         if any(level <= 0.0 or level >= 1.0 for level in self.confidence_levels):
             raise ValueError("Confidence levels must be strictly between 0 and 1.")
 

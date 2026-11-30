@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, field
 
 import pandas as pd
 from hmmlearn.hmm import GaussianHMM
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(slots=True)
@@ -142,9 +145,9 @@ class RegimeDetector:
         validation = pd.concat(summaries, ignore_index=True) if summaries else pd.DataFrame()
 
         if not validation.empty:
-            print(validation.to_string(index=False))
+            logger.info(validation.to_string(index=False))
         else:
-            print("No validation periods overlap the fitted regime sample.")
+            logger.info("No validation periods overlap the fitted regime sample.")
 
         return validation
 
