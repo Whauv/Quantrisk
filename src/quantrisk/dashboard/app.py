@@ -21,14 +21,23 @@ from quantrisk.dashboard.charting import (
     filter_artifacts_by_date,
     format_plotly,
 )
+from quantrisk.dashboard.animated import KpiCard, animated_hero, animated_kpi_row
 from quantrisk.dashboard.resources import get_data_dir, load_logo_data_uri
 from quantrisk.dashboard.styling import inject_styles, is_light_theme
 from quantrisk import run_pipeline
 
+ASSET_CONFIG: tuple[tuple[str, str, float], ...] = (
+    ("sp500", "S&P 500", 0.35),
+    ("msci_world", "MSCI World", 0.20),
+    ("vix", "VIX", 0.05),
+    ("gold", "Gold", 0.20),
+    ("oil", "Oil", 0.10),
+    ("eurusd", "EUR/USD", 0.15),
+)
 
 
-def normalize_weights(raw_weights: dict[str, float]) -> dict[str, float]:
-    """Normalize portfolio weights so they sum to one when possible."""
+def _normalize_weights_for_ui(raw_weights: dict[str, float]) -> dict[str, float]:
+    """Normalize portfolio weights for the UI, distributing equally when all are zero."""
     total_weight = sum(raw_weights.values())
     if total_weight == 0.0:
         count = len(raw_weights)
@@ -75,8 +84,8 @@ def render_section_caption(text: str) -> None:
     st.markdown(f"<div class='grid-section'><div class='grid-caption'>{text}</div></div>", unsafe_allow_html=True)
 
 
-def render_control_panel() -> tuple[str, str, str, str, int, str, dict[str, float]]:
-    """Render a dashboard-native control panel and return the selected values."""
+def render_control_panel() -> None:
+    """Render a dashboard-native control panel that writes values to session state."""
     st.markdown("<div class='panel-title'>Controls</div>", unsafe_allow_html=True)
     if "dashboard_theme" not in st.session_state:
         st.session_state["dashboard_theme"] = "Dark"
@@ -95,48 +104,36 @@ def render_control_panel() -> tuple[str, str, str, str, int, str, dict[str, floa
 
     st.caption("Portfolio weights for risk and scenario analytics")
     raw_weights = {
-        "sp500": st.number_input("S&P 500", value=0.35, step=0.05, key="weight_sp500"),
-        "msci_world": st.number_input("MSCI World", value=0.20, step=0.05, key="weight_msci_world"),
-        "vix": st.number_input("VIX", value=0.05, step=0.05, key="weight_vix"),
-        "gold": st.number_input("Gold", value=0.20, step=0.05, key="weight_gold"),
-        "oil": st.number_input("Oil", value=0.10, step=0.05, key="weight_oil"),
-        "eurusd": st.number_input("EUR/USD", value=0.15, step=0.05, key="weight_eurusd"),
+        key: st.number_input(label, value=default, step=0.05, key=f"weight_{key}")
+        for key, label, default in ASSET_CONFIG
     }
-    return theme_value, page, start_date, end_date, n_regimes, lookback_label, normalize_weights(raw_weights)
 
 
-def render_hero(current_regime: str, end_date: str, n_regimes: int, weights: dict[str, float]) -> None:
-    """Render the top summary block."""
+def render_hero(
+    current_regime: str,
+    end_date: str,
+    n_regimes: int,
+    weights: dict[str, float],
+    light_theme: bool = False,
+) -> None:
+    """Render the animated anime.js hero banner."""
     largest_weight = max(weights, key=weights.get)
-    logo_uri = load_logo_data_uri()
-    chips = "".join(
-        [
-            f"<div class='section-chip'>Current regime: {current_regime}</div>",
-            f"<div class='section-chip'>Model states: {n_regimes}</div>",
-            f"<div class='section-chip'>Largest weight: {largest_weight} {weights[largest_weight]:.0%}</div>",
-            f"<div class='section-chip'>Data through: {end_date}</div>",
-        ]
-    )
-    st.markdown(
-        f"""
-        <div class="hero-card">
-            <div class="hero-row">
-                <div class="hero-logo-wrap">
-                    <img class="hero-logo" src="{logo_uri}" alt="Quantrisk logo" />
-                </div>
-                <div class="hero-body">
-                    <div class="hero-eyebrow">Regime Analytics Workspace</div>
-                    <div class="hero-title">Quantrisk Dashboard</div>
-                    <div class="hero-copy">
-                        Explore how market regimes reshape returns, cross-asset risk, stress losses,
-                        and portfolio behavior across time.
-                    </div>
-                </div>
-            </div>
-            <div class="section-chip-row">{chips}</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    chips = [
+        f"Current regime: {current_regime}",
+        f"Model states: {n_regimes}",
+        f"Largest weight: {largest_weight} {weights[largest_weight]:.0%}",
+        f"Data through: {end_date}",
+    ]
+    animated_hero(
+        title="Quantrisk Dashboard",
+        eyebrow="Regime Analytics Workspace",
+        copy=(
+            "Explore how market regimes reshape returns, cross-asset risk, stress losses, "
+            "and portfolio behavior across time."
+        ),
+        chips=chips,
+        logo_uri=load_logo_data_uri(),
+        light_theme=light_theme,
     )
 
 
@@ -154,27 +151,51 @@ def render_metric_card(label: str, value: str, copy: str) -> None:
     )
 
 
-def render_kpi_cards(artifacts: dict[str, pd.DataFrame]) -> None:
-    """Render top-level KPI cards shared by all pages."""
+def render_kpi_cards(artifacts: dict[str, pd.DataFrame], light_theme: bool = False) -> None:
+    """Render top-level animated KPI tiles shared by all pages."""
     main_data = artifacts["main_data"].dropna(subset=["regime_name"]).copy()
+    if main_data.empty:
+        return
     current_regime = str(main_data["regime_name"].iloc[-1])
-    current_probabilities = artifacts["regime_probabilities"].iloc[-1]
-    dominant_probability = float(current_probabilities.max())
+    probabilities = artifacts["regime_probabilities"]
+    dominant_probability = float(probabilities.iloc[-1].max()) if not probabilities.empty else 0.0
     risk_metrics = artifacts["risk_metrics"]
-    current_risk = risk_metrics.loc[risk_metrics["regime_name"] == current_regime].iloc[0] if "regime_name" in risk_metrics.columns and current_regime in set(risk_metrics["regime_name"]) else None
+    matching_risk = risk_metrics.loc[risk_metrics["regime_name"] == current_regime] if "regime_name" in risk_metrics.columns else pd.DataFrame()
+    current_risk = matching_risk.iloc[0] if not matching_risk.empty else None
     returns = artifacts["returns"]
     trailing_return = float((1.0 + returns["sp500"].tail(63)).prod() - 1.0) if "sp500" in returns.columns else np.nan
 
-    columns = st.columns(4)
-    payload = [
-        ("Current Regime", current_regime, f"Model confidence {dominant_probability:.1%}"),
-        ("S&P 500 3M Return", f"{trailing_return:.1%}" if pd.notna(trailing_return) else "n/a", "Recent market momentum"),
-        ("Regime 95% VaR", f"{float(current_risk['historical_var_95']):.2%}" if current_risk is not None else "n/a", "Historical simulation"),
-        ("Feature Count", str(artifacts["feature_matrix"].shape[1]), f"{artifacts['feature_matrix'].shape[0]} clean observations"),
+    cards = [
+        KpiCard(
+            label="Current Regime",
+            value=0.0,
+            display=current_regime,
+            copy=f"Model confidence {dominant_probability:.1%}",
+        ),
+        KpiCard(
+            label="S&P 500 3M Return",
+            value=trailing_return * 100.0 if pd.notna(trailing_return) else 0.0,
+            display=None if pd.notna(trailing_return) else "n/a",
+            suffix="%",
+            decimals=1,
+            copy="Recent market momentum",
+        ),
+        KpiCard(
+            label="Regime 95% VaR",
+            value=float(current_risk["historical_var_95"]) * 100.0 if current_risk is not None else 0.0,
+            display=None if current_risk is not None else "n/a",
+            suffix="%",
+            decimals=2,
+            copy="Historical simulation",
+        ),
+        KpiCard(
+            label="Feature Count",
+            value=float(artifacts["feature_matrix"].shape[1]),
+            decimals=0,
+            copy=f"{artifacts['feature_matrix'].shape[0]} clean observations",
+        ),
     ]
-    for column, item in zip(columns, payload, strict=False):
-        with column:
-            render_metric_card(*item)
+    animated_kpi_row(cards, light_theme=light_theme)
 @st.cache_data(show_spinner=False)
 def load_pipeline_artifacts(
     start_date: str,
@@ -204,12 +225,15 @@ def load_pipeline_artifacts(
 
 
 @st.cache_data(show_spinner=False)
-def run_cached_backtest(regime_data: pd.DataFrame) -> tuple[pd.DataFrame, go.Figure]:
+def run_cached_backtest(regime_data: pd.DataFrame) -> tuple[pd.DataFrame, go.Figure, pd.DataFrame, pd.DataFrame]:
     """Run and cache the proxy backtest for the current regime history."""
     from quantrisk.backtest import Backtester
 
     backtester = Backtester(regime_data=regime_data)
-    return backtester.run_backtest()
+    comparison, figure = backtester.run_backtest()
+    strategy_path = backtester.compute_portfolio_path(benchmark=False)
+    benchmark_path = backtester.compute_portfolio_path(benchmark=True)
+    return comparison, figure, strategy_path, benchmark_path
 
 
 @st.cache_data(show_spinner=False)
@@ -392,9 +416,7 @@ def render_scenario_page(artifacts: dict[str, pd.DataFrame], portfolio_weights: 
 
 def render_backtest_page(artifacts: dict[str, pd.DataFrame]) -> None:
     """Render the backtesting page."""
-    from quantrisk.backtest import Backtester
-
-    comparison, figure = run_cached_backtest(artifacts["regime_labels"])
+    comparison, figure, strategy_path, benchmark_path = run_cached_backtest(artifacts["regime_labels"])
     strategy_lead = float(comparison.loc["Regime-Aware Strategy", "annualized_return"] - comparison.loc["Static 60/40 Benchmark", "annualized_return"])
     drawdown_delta = float(comparison.loc["Regime-Aware Strategy", "maximum_drawdown"] - comparison.loc["Static 60/40 Benchmark", "maximum_drawdown"])
 
@@ -418,9 +440,6 @@ def render_backtest_page(artifacts: dict[str, pd.DataFrame]) -> None:
         st.bar_chart(comparison[["annualized_return", "sharpe_ratio"]], use_container_width=True)
 
     with right:
-        backtester = Backtester(regime_data=artifacts["regime_labels"])
-        strategy_path = backtester.compute_portfolio_path(benchmark=False)
-        benchmark_path = backtester.compute_portfolio_path(benchmark=True)
         drawdown_chart = go.Figure()
         for name, path, color in (
             ("Regime-Aware Strategy", strategy_path, "#7c83ff"),
@@ -439,33 +458,22 @@ def main() -> None:
     if "dashboard_theme" not in st.session_state:
         st.session_state["dashboard_theme"] = "Dark"
 
-    light_theme = is_light_theme()
-    inject_styles(light_theme)
-
     toolbar_left, toolbar_right = st.columns([1, 6], gap="small")
     with toolbar_left:
         with st.popover("Controls", use_container_width=True):
-            theme_value, page, start_date, end_date, n_regimes, lookback_label, portfolio_weights = render_control_panel()
+            render_control_panel()
     with toolbar_right:
         st.markdown("<div class='toolbar-spacer'></div>", unsafe_allow_html=True)
 
-    theme_value = st.session_state.get("dashboard_theme", "Dark")
-    light_theme = theme_value == "Light"
+    light_theme = is_light_theme()
     inject_styles(light_theme)
     page = st.session_state.get("panel_page", "Regime Timeline")
     start_date = pd.Timestamp(st.session_state.get("panel_start_date", pd.Timestamp("2010-01-01"))).strftime("%Y-%m-%d")
     end_date = pd.Timestamp(st.session_state.get("panel_end_date", pd.Timestamp.today())).strftime("%Y-%m-%d")
     n_regimes = int(st.session_state.get("panel_n_regimes", 4))
     lookback_label = st.session_state.get("panel_lookback", "Full")
-    portfolio_weights = normalize_weights(
-        {
-            "sp500": float(st.session_state.get("weight_sp500", 0.35)),
-            "msci_world": float(st.session_state.get("weight_msci_world", 0.20)),
-            "vix": float(st.session_state.get("weight_vix", 0.05)),
-            "gold": float(st.session_state.get("weight_gold", 0.20)),
-            "oil": float(st.session_state.get("weight_oil", 0.10)),
-            "eurusd": float(st.session_state.get("weight_eurusd", 0.15)),
-        }
+    portfolio_weights = _normalize_weights_for_ui(
+        {key: float(st.session_state.get(f"weight_{key}", default)) for key, _, default in ASSET_CONFIG}
     )
 
     try:
@@ -484,9 +492,9 @@ def main() -> None:
         artifacts = filter_artifacts_by_date(artifacts, lookback_days_map[lookback_label])
 
     current_regime = str(artifacts["main_data"].dropna(subset=["regime_name"])["regime_name"].iloc[-1])
-    render_hero(current_regime=current_regime, end_date=end_date, n_regimes=n_regimes, weights=portfolio_weights)
+    render_hero(current_regime=current_regime, end_date=end_date, n_regimes=n_regimes, weights=portfolio_weights, light_theme=light_theme)
     render_control_bar(page=page, lookback_label=lookback_label, n_regimes=n_regimes, portfolio_weights=portfolio_weights)
-    render_kpi_cards(artifacts)
+    render_kpi_cards(artifacts, light_theme=light_theme)
 
     if page == "Regime Timeline":
         render_regime_timeline_page(artifacts)

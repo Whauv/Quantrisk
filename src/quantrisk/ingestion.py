@@ -55,10 +55,9 @@ class DataIngestion:
 
     def validate_dates(self) -> None:
         """Validate that the requested window is chronologically correct."""
-        start = pd.Timestamp(self.start_date)
-        end = pd.Timestamp(self.end_date)
-        if start >= end:
-            raise ValueError("`start_date` must be earlier than `end_date`.")
+        from quantrisk.utils import validate_date_window
+
+        validate_date_window(self.start_date, self.end_date)
 
     def normalize_yfinance_columns(self, data: pd.DataFrame, asset_name: str) -> pd.DataFrame:
         """Flatten Yahoo Finance columns into a stable single-level schema."""

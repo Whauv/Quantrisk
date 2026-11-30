@@ -3,42 +3,17 @@
 from __future__ import annotations
 
 import importlib
+import shutil
 import unittest
 from pathlib import Path
-import shutil
-import sys
-import types
 from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-SRC_ROOT = PROJECT_ROOT / "src"
-if str(SRC_ROOT) not in sys.path:
-    sys.path.insert(0, str(SRC_ROOT))
+from tests.helpers import build_sample_main_data
 
-if "yfinance" not in sys.modules:
-    yfinance_stub = types.ModuleType("yfinance")
-    yfinance_stub.download = lambda *args, **kwargs: pd.DataFrame()
-    yfinance_stub.set_tz_cache_location = lambda *args, **kwargs: None
-    sys.modules["yfinance"] = yfinance_stub
-
-if "fredapi" not in sys.modules:
-    fredapi_stub = types.ModuleType("fredapi")
-
-    class _Fred:
-        def __init__(self, api_key: str | None = None) -> None:
-            self.api_key = api_key
-
-        def get_series(self, *args, **kwargs) -> pd.Series:
-            return pd.Series(dtype=float)
-
-    fredapi_stub.Fred = _Fred
-    sys.modules["fredapi"] = fredapi_stub
-
-# Import after the test stubs are installed so optional provider dependencies do not load.
 quantrisk_module = importlib.import_module("quantrisk")
 pipeline_module = importlib.import_module("quantrisk.pipeline")
 charting_module = importlib.import_module("quantrisk.dashboard.charting")
@@ -58,30 +33,6 @@ validate_date_window = pipeline_module.validate_date_window
 apply_zoom_range = charting_module.apply_zoom_range
 build_regime_duration_table = charting_module.build_regime_duration_table
 hex_to_rgba = charting_module.hex_to_rgba
-
-
-def build_sample_main_data(periods: int = 700) -> pd.DataFrame:
-    """Create a deterministic sample market and macro dataset for tests."""
-    index = pd.date_range("2018-01-01", periods=periods, freq="D", name="date")
-    base_trend = np.linspace(100.0, 180.0, periods)
-    wave = np.sin(np.linspace(0.0, 14.0, periods))
-
-    data = pd.DataFrame(
-        {
-            "sp500_close": base_trend + wave * 2.0,
-            "msci_world_close": base_trend * 0.92 + wave * 1.5,
-            "vix_close": 20.0 + np.cos(np.linspace(0.0, 20.0, periods)) * 2.5,
-            "gold_close": 150.0 + np.sin(np.linspace(0.0, 10.0, periods)) * 3.0,
-            "oil_close": 60.0 + np.cos(np.linspace(0.0, 18.0, periods)) * 4.0,
-            "eurusd_close": 1.12 + np.sin(np.linspace(0.0, 9.0, periods)) * 0.03,
-            "us10y_yield": 2.0 + np.sin(np.linspace(0.0, 6.0, periods)) * 0.25,
-            "us2y_yield": 1.6 + np.cos(np.linspace(0.0, 7.0, periods)) * 0.18,
-        },
-        index=index,
-    )
-    data["hy_credit_spread"] = 4.0 + np.cos(np.linspace(0.0, 11.0, periods)) * 0.3
-    data["ig_credit_spread"] = 1.5 + np.sin(np.linspace(0.0, 8.0, periods)) * 0.15
-    return data
 
 
 class QuantriskTests(unittest.TestCase):

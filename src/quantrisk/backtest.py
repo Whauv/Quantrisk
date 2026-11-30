@@ -27,16 +27,12 @@ class Backtester:
 
     def __post_init__(self) -> None:
         """Normalize regime inputs and ensure the backtest can be aligned by date."""
-        if isinstance(self.regime_data, pd.Series):
-            regime_frame = self.regime_data.to_frame(name="regime_id")
-        else:
-            regime_frame = self.regime_data.copy()
+        from quantrisk.utils import normalize_regime_data
 
-        if "regime_name" not in regime_frame.columns:
+        self.regime_data = normalize_regime_data(self.regime_data)
+
+        if "regime_name" not in self.regime_data.columns:
             raise KeyError("Regime data must contain a `regime_name` column for strategy allocation rules.")
-
-        regime_frame.index = pd.to_datetime(regime_frame.index)
-        self.regime_data = regime_frame.sort_index()
 
         if self.asset_returns is not None:
             returns = self.asset_returns.copy()

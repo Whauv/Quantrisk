@@ -5,10 +5,7 @@ from __future__ import annotations
 import base64
 from pathlib import Path
 
-
-def get_data_dir() -> Path:
-    """Return the local data directory used by the pipeline."""
-    return Path(__file__).resolve().parents[3] / "data"
+from quantrisk.utils import get_data_dir
 
 
 def get_assets_dir() -> Path:

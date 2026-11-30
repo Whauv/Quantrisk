@@ -7,6 +7,8 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
+from quantrisk.utils import normalize_regime_data, validate_portfolio_weights
+
 
 @dataclass(slots=True)
 class ScenarioEngine:
@@ -24,20 +26,9 @@ class ScenarioEngine:
         self.returns = self.returns.sort_index().copy()
         self.returns.index = pd.to_datetime(self.returns.index)
 
-        if isinstance(self.regime_data, pd.Series):
-            regime_frame = self.regime_data.to_frame(name="regime_id")
-        else:
-            regime_frame = self.regime_data.copy()
+        self.regime_data = normalize_regime_data(self.regime_data)
+        validate_portfolio_weights(self.portfolio_weights, self.returns.columns)
 
-        if "regime_id" not in regime_frame.columns:
-            raise KeyError("Regime data must contain a `regime_id` column.")
-
-        regime_frame.index = pd.to_datetime(regime_frame.index)
-        self.regime_data = regime_frame.sort_index()
-
-        missing_assets = sorted(set(self.portfolio_weights) - set(self.returns.columns))
-        if missing_assets:
-            raise KeyError(f"Portfolio weights reference assets not present in returns: {missing_assets}")
         if not pd.Series(self.portfolio_weights, dtype=float).map(np.isfinite).all():
             raise ValueError("Portfolio weights must be finite numeric values.")
 
