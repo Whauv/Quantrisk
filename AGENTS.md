@@ -24,7 +24,7 @@ python -m streamlit run src\quantrisk\dashboard\app.py
 Run tests:
 
 ```powershell
-python -m unittest discover -s tests -p "test*.py" -v
+python -m pytest
 ```
 
 Compile-check key modules:

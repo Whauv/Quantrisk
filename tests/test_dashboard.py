@@ -22,7 +22,7 @@ from quantrisk.dashboard.charting import (
     hex_to_rgba,
 )
 from quantrisk.dashboard.resources import get_assets_dir, load_logo_data_uri
-from quantrisk.dashboard.styling import inject_styles, is_light_theme
+from quantrisk.dashboard.styling import is_light_theme
 from quantrisk.dashboard.app import _normalize_weights_for_ui, ASSET_CONFIG
 
 

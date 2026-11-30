@@ -21,10 +21,11 @@ from quantrisk.dashboard.charting import (
     filter_artifacts_by_date,
     format_plotly,
 )
-from quantrisk.dashboard.animated import KpiCard, animated_hero, animated_kpi_row
-from quantrisk.dashboard.resources import get_data_dir, load_logo_data_uri
-from quantrisk.dashboard.styling import inject_styles, is_light_theme
 from quantrisk import run_pipeline
+from quantrisk.dashboard.animated import KpiCard, animated_hero, animated_kpi_row
+from quantrisk.dashboard.resources import load_logo_data_uri
+from quantrisk.dashboard.styling import inject_styles, is_light_theme
+from quantrisk.utils import get_data_dir
 
 ASSET_CONFIG: tuple[tuple[str, str, float], ...] = (
     ("sp500", "S&P 500", 0.35),
@@ -90,23 +91,22 @@ def render_control_panel() -> None:
     if "dashboard_theme" not in st.session_state:
         st.session_state["dashboard_theme"] = "Dark"
 
-    theme_value = st.segmented_control(
+    # Each widget writes its value into st.session_state by key; main() reads from there.
+    st.segmented_control(
         "Dashboard theme",
         options=["Dark", "Light"],
         default=st.session_state["dashboard_theme"],
         key="dashboard_theme",
     )
-    page = st.radio("Navigate", ["Regime Timeline", "Risk Metrics", "Scenario Stress Test", "Backtesting"], key="panel_page")
-    start_date = st.date_input("Start date", value=pd.Timestamp("2010-01-01"), key="panel_start_date").strftime("%Y-%m-%d")
-    end_date = st.date_input("End date", value=pd.Timestamp.today(), key="panel_end_date").strftime("%Y-%m-%d")
-    n_regimes = st.slider("Number of regimes", min_value=2, max_value=6, value=4, key="panel_n_regimes")
-    lookback_label = st.select_slider("Visual lookback", options=["1Y", "3Y", "5Y", "10Y", "Full"], value="Full", key="panel_lookback")
+    st.radio("Navigate", ["Regime Timeline", "Risk Metrics", "Scenario Stress Test", "Backtesting"], key="panel_page")
+    st.date_input("Start date", value=pd.Timestamp("2010-01-01"), key="panel_start_date")
+    st.date_input("End date", value=pd.Timestamp.today(), key="panel_end_date")
+    st.slider("Number of regimes", min_value=2, max_value=6, value=4, key="panel_n_regimes")
+    st.select_slider("Visual lookback", options=["1Y", "3Y", "5Y", "10Y", "Full"], value="Full", key="panel_lookback")
 
     st.caption("Portfolio weights for risk and scenario analytics")
-    raw_weights = {
-        key: st.number_input(label, value=default, step=0.05, key=f"weight_{key}")
-        for key, label, default in ASSET_CONFIG
-    }
+    for key, label, default in ASSET_CONFIG:
+        st.number_input(label, value=default, step=0.05, key=f"weight_{key}")
 
 
 def render_hero(

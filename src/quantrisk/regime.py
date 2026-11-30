@@ -6,9 +6,9 @@ import logging
 from dataclasses import dataclass, field
 
 import pandas as pd
+from hmmlearn.hmm import GaussianHMM
 
 logger = logging.getLogger(__name__)
-from hmmlearn.hmm import GaussianHMM
 
 
 @dataclass(slots=True)

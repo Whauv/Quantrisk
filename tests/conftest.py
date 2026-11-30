@@ -33,8 +33,7 @@ if "fredapi" not in sys.modules:
     fredapi_stub.Fred = _Fred
     sys.modules["fredapi"] = fredapi_stub
 
-from tests.helpers import (
-    build_sample_backtest_returns,
+from tests.helpers import (  # noqa: E402  (imported after the yfinance/fredapi stubs are installed above)
     build_sample_main_data,
     build_sample_regime_data,
     build_sample_returns,

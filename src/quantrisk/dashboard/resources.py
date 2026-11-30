@@ -5,8 +5,6 @@ from __future__ import annotations
 import base64
 from pathlib import Path
 
-from quantrisk.utils import get_data_dir
-
 
 def get_assets_dir() -> Path:
     """Return the dashboard assets directory."""
